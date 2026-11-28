@@ -40950,7 +40950,10 @@ var GatewayClient = class {
     const serviceCode = failure2.code || "UNKNOWN";
     throw new ToolError("SERVICE_ERROR", `${serviceCode}: ${failure2.message}`, { httpStatus: status, serviceCode });
   }
-  /** Whether the gateway holds a Kiro sign-in; makes no BFF call. */
+  /**
+   * Whether the gateway holds a Kiro sign-in; makes no BFF call. `crewKiroCalls` is set where Crew's own route
+   * makes the calls, which go to the region of the sign-in and not to config.json `kiroRegion`.
+   */
   async signInStatus() {
     const { status, body } = await this.request("GET", "/kiro/status");
     if (status !== 200 || body === null || typeof body !== "object") {
@@ -40959,6 +40962,7 @@ var GatewayClient = class {
     const b = body;
     return {
       signedIn: b.signedIn === true,
+      crewKiroCalls: b.crewKiroCalls === true,
       ...typeof b.idp === "string" ? { idp: b.idp } : {},
       ...typeof b.hint === "string" ? { hint: b.hint } : {}
     };

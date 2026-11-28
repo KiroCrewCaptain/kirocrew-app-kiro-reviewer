@@ -227,15 +227,19 @@ export class GatewayClient {
     throw new ToolError('SERVICE_ERROR', `${serviceCode}: ${failure.message}`, { httpStatus: status, serviceCode });
   }
 
-  /** Whether the gateway holds a Kiro sign-in; makes no BFF call. */
-  async signInStatus(): Promise<{ signedIn: boolean; idp?: string; hint?: string }> {
+  /**
+   * Whether the gateway holds a Kiro sign-in; makes no BFF call. `crewKiroCalls` is set where Crew's own route
+   * makes the calls, which go to the region of the sign-in and not to config.json `kiroRegion`.
+   */
+  async signInStatus(): Promise<{ signedIn: boolean; crewKiroCalls: boolean; idp?: string; hint?: string }> {
     const { status, body } = await this.request('GET', '/kiro/status');
     if (status !== 200 || body === null || typeof body !== 'object') {
       throw unavailable(`the status route answered HTTP ${status}`);
     }
-    const b = body as { signedIn?: unknown; idp?: unknown; hint?: unknown };
+    const b = body as { signedIn?: unknown; crewKiroCalls?: unknown; idp?: unknown; hint?: unknown };
     return {
       signedIn: b.signedIn === true,
+      crewKiroCalls: b.crewKiroCalls === true,
       ...(typeof b.idp === 'string' ? { idp: b.idp } : {}),
       ...(typeof b.hint === 'string' ? { hint: b.hint } : {}),
     };

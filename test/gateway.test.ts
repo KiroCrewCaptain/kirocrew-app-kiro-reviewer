@@ -220,8 +220,10 @@ describe('GatewayClient', () => {
 
   it('reads the sign-in status', async () => {
     const { seen, client } = gateway([token(), () => jsonResponse(200, { signedIn: true, idp: 'BuilderId' })]);
-    expect(await client.signInStatus()).toEqual({ signedIn: true, idp: 'BuilderId' });
+    expect(await client.signInStatus()).toEqual({ signedIn: true, crewKiroCalls: false, idp: 'BuilderId' });
     expect(seen[1].method).toBe('GET');
     expect(seen[1].url).toBe(`${ORIGIN}/api/apps/kiro-code-reviewer/kiro/status`);
+    const crew = gateway([token(), () => jsonResponse(200, { signedIn: true, crewKiroCalls: true })]);
+    expect(await crew.client.signInStatus()).toEqual({ signedIn: true, crewKiroCalls: true });
   });
 });

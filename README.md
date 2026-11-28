@@ -135,8 +135,8 @@ Limits you will meet:
   payloads are kept for 30 minutes.
 - **What leaves your computer:** only after you say yes, the redacted diff, commit messages (no author names, emails or
   times), the rules files `REVIEW_RULES.yaml` and `REVIEW.md` and any files you approved go to the Kiro review service at `https://app.kiro.dev`
-  (or `https://eu-central-1.app.kiro.dev` if you pick the Europe region on the page). Your API key goes only to that
-  address.
+  (or `https://eu-central-1.app.kiro.dev` if you pick the Europe region on the page, or if your Kiro sign-in is in that
+  region). Your API key goes only to that address.
 - **Your API key:** set `KIRO_API_KEY`, or save it as the first line of `data/kiro-api-key` and make it private with
   `chmod 600`. It is never stored in the app's code or settings.
 - **Turn it off:** **Apps → Library**, open the **⋯** menu on Kiro Reviewer, choose **Disable**. Your data is kept.
@@ -185,7 +185,7 @@ Settings → Shared MCP gateway, MCP Apps enabled). Without the gateway the tool
 (see [Crew page](#crew-page)).
 
 ```bash
-# 1. Build the bundle (dist/ is git-ignored; kirocrew app install copies dist/ but not node_modules).
+# 1. Build the bundle (dist/ is committed, but rebuild it from your clone; kirocrew app install copies dist/ but not node_modules).
 npx -y npm@11.6.2 ci && npm run build      # the npm@11.6.2 pin matters — see Build, test, lint
 
 # 2. Install, trust, enable.
@@ -329,7 +329,9 @@ Endpoint and region:
 - `KIRO_CODE_REVIEWER_BFF_ENDPOINT` or `config.json` `bffEndpoint`: a bare https origin. The default is prod,
   `https://app.kiro.dev`. Set `bffEndpoint` to use another origin, for example for testing.
 - `config.json` `kiroRegion`: `us-east-1` (default, `https://app.kiro.dev`) or `eu-central-1`
-  (`https://eu-central-1.app.kiro.dev`). The page's region selector writes it; `bffEndpoint` wins over it.
+  (`https://eu-central-1.app.kiro.dev`). The page's region selector writes it; `bffEndpoint` wins over it. On Kiro
+  Crew 0.14 and later the page's own calls go to the region of the Kiro sign-in instead (see
+  [Kiro sign-in through the gateway](#kiro-sign-in-through-the-gateway-backend)).
 - `KIRO_CODE_REVIEWER_DATA_DIR`: default `~/.kiro/crew/apps/kiro-code-reviewer/data`.
 
 No secrets are stored in the repo or the config; the API key stays in the local data dir.
@@ -355,7 +357,9 @@ which serves:
 Kiro Crew 0.14 and later answers `POST /api/apps/{name}/kiro/{operation}` itself and forwards only the operations in
 `app.json` `permissions.kiroOperations` that the owner approved on the app's page, so the hook's `POST` route serves
 only older versions; `GET /kiro/status` is still the hook's. That route sends each call to the BFF of the signed-in
-profile's region and does not read `bffEndpoint` or `kiroRegion`. Its error body is
+profile's region and does not read `bffEndpoint` or `kiroRegion`. The hook's status reports `crewKiroCalls: true`
+there, the page backend's `GET /api/status` passes it on as `regionFromSignIn`, and the page's **Kiro region** card
+then says the selector applies only to reviews sent with a Kiro API key. Its error body is
 `{"error": "<message>", "code": "<code>", "upstream": ...}`, which `src/client/gateway.ts` reads next to the hook's
 `{"error": {code, message}}`: `operation_not_approved` becomes `KIRO_OPERATIONS_NOT_APPROVED`, and a BFF error keeps
 its own type and status. `test/skill.test.ts` keeps `kiroOperations`, `OPERATIONS` and the operations the client sends
@@ -470,7 +474,8 @@ npm test > build-logs/test.log 2>&1         # vitest run --coverage
 npm run lint > build-logs/lint.log 2>&1     # eslint src test scripts && prettier --check .
 ```
 
-`dist/` is git-ignored; build it before installing the app.
+`dist/` is committed, because `kirocrew app install` from a git URL copies the repository without building it. Rebuild
+it and commit it with every source change; CI fails when the committed bundle differs from a fresh build.
 
 Install note: npm 11.3.0 crashes with `Cannot read properties of null (reading 'edgesOut')` while resolving the vitest
 4.1.12 peer set on a fresh install, so `package-lock.json` was generated with `npx npm@11.6.2 install`. npm 11.3.0 also rejects the lockfile in `npm ci` (EUSAGE, missing optional `@emnapi/*`), so

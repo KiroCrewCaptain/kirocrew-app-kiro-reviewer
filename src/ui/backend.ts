@@ -194,6 +194,8 @@ async function route(
             configured: kiro.signedIn,
             transport: 'kiro',
             kiroRegion: loadKiroRegion(deps.env),
+            // Crew's own route sends the page's calls to the sign-in's region, whatever kiroRegion says.
+            ...(kiro.crewKiroCalls ? { regionFromSignIn: true } : {}),
             ...(kiro.idp ? { idp: kiro.idp } : {}),
             ...(kiro.signedIn ? {} : { code: 'KIRO_SIGN_IN_REQUIRED', message: kiro.hint ?? 'Not signed in to Kiro.' }),
           },
