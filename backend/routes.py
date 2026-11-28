@@ -9,7 +9,9 @@ process can read the sign-in vault (:mod:`kiro_token`).
 
 * ``POST /kiro/{operation}``: a JSON object in, the BFF's output map out as JSON. Only the
   operations in :data:`OPERATIONS` are forwarded. A byte string in the output is sent as
-  base64 text and a timestamp as ISO-8601.
+  base64 text and a timestamp as ISO-8601. Kiro Crew 0.14 and later answers this path with
+  its own Kiro call route (``app.json`` ``permissions.kiroOperations``), so this route
+  serves only older versions.
 * ``GET /kiro/status``: whether a sign-in is stored and which identity it names, with no
   BFF call.
 

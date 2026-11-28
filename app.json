@@ -53,7 +53,17 @@
     ],
     "network": true,
     "storage": true,
-    "api": ["/apps/kiro-code-reviewer/api"]
+    "api": ["/apps/kiro-code-reviewer/api"],
+    "kiroOperations": [
+      "CreateCodeReview",
+      "UpdateCodeReview",
+      "GetCodeReview",
+      "ListCodeReviews",
+      "GetCodeReviewIterationPayload",
+      "UpdateCodeReviewContext",
+      "UpdateCodeReviewFinding",
+      "UpdateCodeReviewFeedback"
+    ]
   },
   "setup": {
     "onEnable": "bash setup/on_enable.sh",

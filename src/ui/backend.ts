@@ -89,6 +89,7 @@ function statusFor(err: ToolError): number {
     case 'CONFIG_INVALID_ENDPOINT':
     case 'KIRO_SIGN_IN_REQUIRED':
     case 'KIRO_SIGN_IN_REFUSED':
+    case 'KIRO_OPERATIONS_NOT_APPROVED':
       return 409;
     default:
       return 502;

@@ -1529,10 +1529,25 @@ function gatewayTarget(env) {
   return { name, origin: url2.origin, port: url2.port, secret };
 }
 __name(gatewayTarget, "gatewayTarget");
-function isGatewayRefusal(status, body) {
-  if (status !== 401 && status !== 403) return false;
-  const e = body !== null && typeof body === "object" ? body.error : void 0;
-  return !(e !== null && typeof e === "object" && typeof e.code === "string");
+var GRANT_REFUSALS = /* @__PURE__ */ new Set(["operation_not_approved", "app_disabled"]);
+var MAX_MESSAGE = 300;
+function failureOf(status, body) {
+  const b = body !== null && typeof body === "object" ? body : {};
+  const text = /* @__PURE__ */ __name((v) => typeof v === "string" && v ? v.slice(0, MAX_MESSAGE) : `HTTP ${status}`, "text");
+  if (b.error !== null && typeof b.error === "object") {
+    const e = b.error;
+    if (typeof e.code === "string") return { code: e.code, message: text(e.message), hook: true };
+  }
+  return {
+    code: typeof b.code === "string" ? b.code : "",
+    message: text(b.error),
+    hook: false,
+    ...b.upstream !== null && typeof b.upstream === "object" ? { upstream: b.upstream } : {}
+  };
+}
+__name(failureOf, "failureOf");
+function isGatewayRefusal(status, failure2) {
+  return (status === 401 || status === 403) && !failure2.hook && !GRANT_REFUSALS.has(failure2.code);
 }
 __name(isGatewayRefusal, "isGatewayRefusal");
 async function readJson(res) {
@@ -1596,23 +1611,41 @@ var GatewayClient = class {
   /** Sends one request; a gateway-level 401/403 means the app token expired, so exchange once more. */
   async request(method, path11, payload2) {
     let out = await this.send(method, path11, payload2);
-    if (isGatewayRefusal(out.status, out.body)) {
+    if (isGatewayRefusal(out.status, failureOf(out.status, out.body))) {
       this.token = void 0;
       out = await this.send(method, path11, payload2);
     }
     return out;
   }
-  /** Calls one BFF operation through the hook and returns its output. */
+  /**
+   * Calls one BFF operation and returns its output. `POST /kiro/{operation}` is Crew's own Kiro call route from
+   * Crew 0.14 (it forwards the operations in app.json `permissions.kiroOperations` the owner approved) and this
+   * app's hook before that.
+   */
   async call(operation, payload2) {
     if (!OPERATION_RE.test(operation)) throw new ToolError("VALIDATION_ERROR", "Invalid Kiro operation name.");
     const { status, body } = await this.request("POST", `/kiro/${operation}`, payload2);
     if (status >= 200 && status < 300) return body;
-    const e = body !== null && typeof body === "object" ? body.error : void 0;
-    const code2 = typeof e?.code === "string" ? e.code : "UNKNOWN";
-    const message = typeof e?.message === "string" ? e.message.slice(0, 300) : `HTTP ${status}`;
-    if (code2.startsWith("KIRO_SIGN_IN_")) throw new ToolError(code2, message);
-    if (isGatewayRefusal(status, body)) throw unavailable(`the gateway refused the app token (HTTP ${status})`);
-    throw new ToolError("SERVICE_ERROR", `${code2}: ${message}`, { httpStatus: status, serviceCode: code2 });
+    const failure2 = failureOf(status, body);
+    const signIn = failure2.code.toUpperCase();
+    if (signIn.startsWith("KIRO_SIGN_IN_")) throw new ToolError(signIn, failure2.message);
+    if (isGatewayRefusal(status, failure2)) throw unavailable(`the gateway refused the app token (HTTP ${status})`);
+    if (failure2.code === "operation_not_approved") {
+      throw new ToolError(
+        "KIRO_OPERATIONS_NOT_APPROVED",
+        "Kiro Crew has not been allowed to make this app\u2019s Kiro calls yet. Open the Kiro Reviewer app\u2019s page in Apps \u2192 Library, choose \u201CApprove these Kiro operations\u201D, then reload this page."
+      );
+    }
+    const up = failure2.upstream;
+    if (failure2.code === "kiro_operation_failed" && up) {
+      const serviceCode2 = up.type || "BFF_ERROR";
+      throw new ToolError("SERVICE_ERROR", `${serviceCode2}: ${up.message || failure2.message}`, {
+        httpStatus: up.status >= 400 && up.status < 500 ? up.status : 502,
+        serviceCode: serviceCode2
+      });
+    }
+    const serviceCode = failure2.code || "UNKNOWN";
+    throw new ToolError("SERVICE_ERROR", `${serviceCode}: ${failure2.message}`, { httpStatus: status, serviceCode });
   }
   /** Whether the gateway holds a Kiro sign-in; makes no BFF call. */
   async signInStatus() {
@@ -25075,6 +25108,7 @@ function statusFor(err) {
     case "CONFIG_INVALID_ENDPOINT":
     case "KIRO_SIGN_IN_REQUIRED":
     case "KIRO_SIGN_IN_REFUSED":
+    case "KIRO_OPERATIONS_NOT_APPROVED":
       return 409;
     default:
       return 502;

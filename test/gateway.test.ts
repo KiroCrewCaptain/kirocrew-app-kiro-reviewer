@@ -138,6 +138,63 @@ describe('GatewayClient', () => {
     });
   });
 
+  describe("with Crew's own Kiro call route (Crew 0.14)", () => {
+    const flat = (status: number, code: string, error: string, upstream: unknown = null) => [
+      token(),
+      () => jsonResponse(status, { error, code, upstream }),
+    ];
+
+    it('says to approve the operations, without exchanging the token again', async () => {
+      const { seen, client } = gateway(
+        flat(403, 'operation_not_approved', "The owner has not approved 'ListCodeReviews' for this app."),
+      );
+      const err = await client.call('ListCodeReviews', {}).catch((e: unknown) => e as Error);
+      expect(err).toMatchObject({ code: 'KIRO_OPERATIONS_NOT_APPROVED' });
+      expect((err as Error).message).toContain('Approve these Kiro operations');
+      expect(seen).toHaveLength(2);
+    });
+
+    it('keeps the code of a refusal it has no advice for', async () => {
+      const { client } = gateway(flat(404, 'unknown_operation', 'This app declares no such Kiro operation.'));
+      await expect(client.call('ListCodeReviews', {})).rejects.toMatchObject({
+        code: 'SERVICE_ERROR',
+        message: 'unknown_operation: This app declares no such Kiro operation.',
+        details: { httpStatus: 404, serviceCode: 'unknown_operation' },
+      });
+    });
+
+    it('maps the sign-in codes to the ones the page knows', async () => {
+      const { client } = gateway(
+        flat(409, 'kiro_sign_in_required', 'Not signed in to Kiro. Sign in to Kiro in Settings.'),
+      );
+      await expect(client.call('GetCodeReview', {})).rejects.toMatchObject({
+        code: 'KIRO_SIGN_IN_REQUIRED',
+        message: 'Not signed in to Kiro. Sign in to Kiro in Settings.',
+      });
+    });
+
+    it.each([
+      [{ status: 404, type: 'ResourceNotFoundException', message: 'no such review' }, 404, 'ResourceNotFoundException'],
+      [{ status: 500, type: '', message: '' }, 502, 'BFF_ERROR'],
+    ])(
+      'turns a BFF error %j into a SERVICE_ERROR with its type and status',
+      async (upstream, httpStatus, serviceCode) => {
+        const { client } = gateway(flat(502, 'kiro_operation_failed', 'Kiro answered an error.', upstream));
+        await expect(client.call('GetCodeReview', {})).rejects.toMatchObject({
+          code: 'SERVICE_ERROR',
+          details: { httpStatus, serviceCode },
+        });
+      },
+    );
+
+    it('still exchanges again when the token check refuses with a code', async () => {
+      const refusal = () => jsonResponse(403, { error: 'Invalid token', code: 'forbidden' });
+      const { seen, client } = gateway([token('a'), refusal, token('b'), () => jsonResponse(200, { ok: true })]);
+      expect(await client.call('GetCodeReview', {})).toEqual({ ok: true });
+      expect(seen[3].headers.Cookie).toBe('mc_token_6777=b');
+    });
+  });
+
   it('never sends the secret anywhere but the token route, and refuses odd operation names', async () => {
     const { seen, client } = gateway([token(), () => jsonResponse(200, {})]);
     await client.call('GetCodeReview', {});

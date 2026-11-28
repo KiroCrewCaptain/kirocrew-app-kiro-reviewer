@@ -151,6 +151,10 @@ Ask the agent to check the Kiro Reviewer setup and read the result to you. Most 
 **The page says I am not signed in.**
 Sign in to Kiro in **Settings → Agent → Kiro sign-in**, then reload the page.
 
+**The page says Kiro Crew has not been allowed to make this app's Kiro calls.**
+Newer versions of Kiro Crew ask you to approve the calls the page makes with your Kiro sign-in. Open the Kiro Reviewer
+app's page in **Apps → Library**, choose **Approve these Kiro operations**, then reload the page.
+
 **The reviewer asked for context, but nothing happened.**
 You have about two minutes to answer. After that the review continues without the extra files, and the result says it
 was reviewed without some requested context.
@@ -347,6 +351,15 @@ which serves:
   operations in `OPERATIONS` are forwarded (`CreateCodeReview`, `UpdateCodeReview`, `GetCodeReview`, `ListCodeReviews`,
   `GetCodeReviewIterationPayload`, `UpdateCodeReviewContext`, `UpdateCodeReviewFinding`, `UpdateCodeReviewFeedback`).
 - `GET /api/apps/kiro-code-reviewer/kiro/status`: whether a Kiro sign-in is stored, with no BFF call.
+
+Kiro Crew 0.14 and later answers `POST /api/apps/{name}/kiro/{operation}` itself and forwards only the operations in
+`app.json` `permissions.kiroOperations` that the owner approved on the app's page, so the hook's `POST` route serves
+only older versions; `GET /kiro/status` is still the hook's. That route sends each call to the BFF of the signed-in
+profile's region and does not read `bffEndpoint` or `kiroRegion`. Its error body is
+`{"error": "<message>", "code": "<code>", "upstream": ...}`, which `src/client/gateway.ts` reads next to the hook's
+`{"error": {code, message}}`: `operation_not_approved` becomes `KIRO_OPERATIONS_NOT_APPROVED`, and a BFF error keeps
+its own type and status. `test/skill.test.ts` keeps `kiroOperations`, `OPERATIONS` and the operations the client sends
+equal.
 
 The code runs in the gateway because only the gateway can read Kiro Crew's sign-in vault. It gets the token from Crew's
 `KasAuthProvider` (with the `KIRO_API_KEY` bypass off) and calls the BFF over Smithy RPC v2 CBOR with the Kiro

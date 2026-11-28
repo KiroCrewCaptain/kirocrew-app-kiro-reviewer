@@ -72,7 +72,7 @@ describe('skill and manifest', () => {
           poolable: boolean;
         };
       };
-      permissions: { mcpTools: string[] };
+      permissions: { mcpTools: string[]; kiroOperations: string[] };
     };
     expect(Object.keys(app).sort()).toEqual(
       [
@@ -102,6 +102,11 @@ describe('skill and manifest', () => {
       ].sort(),
     );
     expect(app.name).toBe('kiro-code-reviewer');
+    // Crew 0.14 forwards only the operations declared here; the hook forwards only its own OPERATIONS.
+    const sent = [...read('src/client/bffApi.ts').matchAll(/\bcall\('([A-Za-z]+)'/g)].map((m) => m[1]).sort();
+    const hook = /OPERATIONS = frozenset\(\s*\{([^}]*)\}/.exec(read('backend/routes.py'))?.[1] ?? '';
+    expect([...app.permissions.kiroOperations].sort()).toEqual(sent);
+    expect([...hook.matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]).sort()).toEqual(sent);
     expect(app.mcpServers['code-reviewer'].timeout).toBe(150000);
     // /bin/sh expands ~ itself: neither Crew's MCP gateway nor its probe expands a ~ in `command`.
     expect(app.mcpServers['code-reviewer'].command).toBe('/bin/sh');
