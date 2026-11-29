@@ -2,7 +2,7 @@
 name: code-review
 description: Pre-PR AI code review with the Kiro Reviewer service. Prepares a redacted diff locally, shows what is sent, submits it, polls for findings, and runs a bounded fix loop on blocking findings.
 metadata:
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 # Kiro Reviewer pre-PR review

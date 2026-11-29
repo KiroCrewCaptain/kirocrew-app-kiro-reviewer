@@ -6,6 +6,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { nodeTooOld } from '../src/nodeVersion.js';
 import { TOOL_NAMES } from '../src/server.js';
+import { CLIENT_VERSION } from '../src/tools/common.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (rel: string): string => readFileSync(path.join(root, rel), 'utf8');
@@ -59,7 +60,15 @@ describe('skill and manifest', () => {
 
   it('SKILL.md has frontmatter name and version', () => {
     expect(skill).toMatch(/^---\nname: code-review\n/);
-    expect(skill).toMatch(/metadata:\n {2}version: 0\.1\.0/);
+    expect(skill).toMatch(/metadata:\n {2}version: \d+\.\d+\.\d+\n/);
+  });
+
+  it('carries one version everywhere: Kiro Crew offers an update only when app.json has a newer one', () => {
+    const version = (JSON.parse(read('app.json')) as { version: string }).version;
+    expect((JSON.parse(read('package.json')) as { version: string }).version).toBe(version);
+    expect(skill).toContain(`metadata:\n  version: ${version}\n`);
+    expect(CLIENT_VERSION).toBe(version);
+    expect(read('card/main.mjs')).toContain(`version: '${version}'`);
   });
 
   it('app.json uses only the planned manifest fields and timeout 150000', () => {

@@ -1,6 +1,6 @@
 {
   "name": "kiro-code-reviewer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "displayName": "Kiro Reviewer",
   "description": "Pre-PR AI code review: prepares a redacted diff locally, sends it to the Kiro Reviewer service when you ask for a review, and shows findings with cross-iteration tracking.",
   "author": "Kiro",
