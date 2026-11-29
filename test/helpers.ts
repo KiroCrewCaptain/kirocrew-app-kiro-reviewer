@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { ApiRequest, ApiResponse } from '../src/client/http.js';
 import type { ErrorEnvelope, GetReviewResponse } from '../src/client/types.js';
 import { ToolError } from '../src/errors.js';
@@ -67,6 +67,15 @@ export function restSend(fetchImpl: typeof fetch, sleep: (ms: number) => Promise
 
 export function tempDir(prefix: string): string {
   return mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+/** Windows has no POSIX permission bits to keep others out of a file; its data dir is under the user's profile. */
+export const POSIX = process.platform !== 'win32';
+
+/** Asserts a file's POSIX permission bits; on Windows only that it exists. */
+export function expectMode(file: string, mode: number): void {
+  const actual = statSync(file).mode & 0o777;
+  if (POSIX) expect(actual).toBe(mode);
 }
 
 export function rm(dir: string): void {

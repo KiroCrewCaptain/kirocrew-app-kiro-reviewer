@@ -7,6 +7,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toErrorResult, ToolError } from './errors.js';
+import { exitIfNodeTooOld } from './nodeVersion.js';
 import { CLIENT_VERSION, defaultClock, type ToolDeps } from './tools/common.js';
 import { TOOLS } from './tools/registry.js';
 
@@ -97,6 +98,7 @@ function isEntryPoint(): boolean {
 }
 
 if (isEntryPoint()) {
+  exitIfNodeTooOld();
   const server = createServer();
   await server.connect(new StdioServerTransport());
   log('MCP server started on stdio');

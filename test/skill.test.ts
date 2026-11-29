@@ -1,9 +1,10 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { nodeTooOld } from '../src/nodeVersion.js';
 import { TOOL_NAMES } from '../src/server.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -93,7 +94,6 @@ describe('skill and manifest', () => {
         'skills',
         'mcpServers',
         'permissions',
-        'setup',
         'dependencies',
         'platform',
         'backend',
@@ -108,11 +108,11 @@ describe('skill and manifest', () => {
     expect([...app.permissions.kiroOperations].sort()).toEqual(sent);
     expect([...hook.matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]).sort()).toEqual(sent);
     expect(app.mcpServers['code-reviewer'].timeout).toBe(150000);
-    // /bin/sh expands ~ itself: neither Crew's MCP gateway nor its probe expands a ~ in `command`.
-    expect(app.mcpServers['code-reviewer'].command).toBe('/bin/sh');
+    // No shell, so the same entry starts on Windows: Crew finds a bare `node` on its MCP search path and expands
+    // ${HOME} in args (from USERPROFILE on Windows).
+    expect(app.mcpServers['code-reviewer'].command).toBe('node');
     expect(app.mcpServers['code-reviewer'].args).toEqual([
-      '-c',
-      'exec ~/.kiro/crew/apps/kiro-code-reviewer/bin/kiro-code-reviewer-mcp',
+      '${HOME}/.kiro/crew/apps/kiro-code-reviewer/dist/server.mjs',
     ]);
     // Routed through Crew's shared MCP gateway, which is what renders the MCP Apps chat card.
     expect(app.mcpServers['code-reviewer'].poolable).toBe(true);
@@ -121,8 +121,19 @@ describe('skill and manifest', () => {
     expect([...app.permissions.mcpTools].sort()).toEqual([...TOOL_NAMES].sort());
   });
 
-  it('launcher and setup script are executable', () => {
-    expect(statSync(path.join(root, 'bin/kiro-code-reviewer-mcp')).mode & 0o111).not.toBe(0);
-    expect(statSync(path.join(root, 'setup/on_enable.sh')).mode & 0o111).not.toBe(0);
+  it('refuses a Node.js older than 22 at start, now that no launcher script checks it', () => {
+    expect(nodeTooOld('20.11.1')).toBe('Node.js >= 22 is required (found 20.11.1).');
+    expect(nodeTooOld('22.0.0')).toBeNull();
+    expect(nodeTooOld()).toBeNull();
+  });
+
+  it('declares Windows and nothing Crew runs through a POSIX shell there', () => {
+    const app = JSON.parse(read('app.json')) as { platform: { os: string[] }; setup?: unknown };
+    expect(app.platform.os).toEqual(['macos', 'linux', 'windows']);
+    // Crew runs setup hooks through /bin/bash and refuses them on native Windows, which fails the enable.
+    expect(app.setup).toBeUndefined();
+    // The CI matrix runs the tests on every declared platform.
+    const ci = read('.github/workflows/ci.yml');
+    for (const runner of ['ubuntu-latest', 'macos-latest', 'windows-latest']) expect(ci).toContain(runner);
   });
 });

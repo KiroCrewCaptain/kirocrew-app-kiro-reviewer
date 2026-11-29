@@ -136,7 +136,7 @@ function resolveContextPath(top: string, rel: string): string {
   const abs = path.resolve(top, rel);
   let real: string;
   try {
-    real = realpathSync(abs);
+    real = realpathSync.native(abs);
   } catch {
     throw new ToolError('CONTEXT_NOT_FOUND', 'A context file does not exist.');
   }
@@ -162,7 +162,7 @@ export interface OpenedRepo {
 export async function openRepo(repoPath: string): Promise<OpenedRepo> {
   let realRepo: string;
   try {
-    realRepo = realpathSync(repoPath);
+    realRepo = realpathSync.native(repoPath);
   } catch {
     throw new ToolError('NOT_A_GIT_REPO', 'repoPath does not exist.');
   }
@@ -172,7 +172,7 @@ export async function openRepo(repoPath: string): Promise<OpenedRepo> {
   } catch {
     throw new ToolError('NOT_A_GIT_REPO', 'repoPath is not a git repository.');
   }
-  if (realpathSync(top) !== realRepo) {
+  if (realpathSync.native(top) !== realRepo) {
     throw new ToolError('NOT_A_GIT_REPO', 'repoPath must be the repository root (git rev-parse --show-toplevel).');
   }
   let headSha: string;

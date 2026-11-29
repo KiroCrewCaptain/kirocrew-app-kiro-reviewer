@@ -115,7 +115,7 @@ export function checkRequestPath(top: string, rel: string): PathCheck {
   if (isDeniedPath(rel)) return { ok: false, reason: 'DENYLISTED' };
   let real: string;
   try {
-    real = realpathSync(path.resolve(top, rel));
+    real = realpathSync.native(path.resolve(top, rel));
   } catch {
     return { ok: false, reason: 'NOT_FOUND' };
   }

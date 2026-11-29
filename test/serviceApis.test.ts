@@ -1,7 +1,7 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toErrorResult } from '../src/errors.js';
@@ -19,7 +19,7 @@ import {
   withStubUnsuppress,
   withStubFeedback,
 } from '../src/ui/serviceApis.js';
-import { finding, jsonResponse, makeDeps, review, rm, tempDir } from './helpers.js';
+import { expectMode, finding, jsonResponse, makeDeps, review, rm, tempDir } from './helpers.js';
 
 const ID = 'rev-0123456789abcdef01234567';
 const FID = 'f-0123456789abcdef';
@@ -70,7 +70,7 @@ describe('feedback stub', () => {
     const deps = makeDeps(dataDir, f);
     const saved = await putFeedback(deps, ID, FID, { vote: 'down', reason: 'wrong' });
     expect(saved).toMatchObject({ reviewId: ID, findingId: FID, vote: 'down', reason: 'wrong', comment: null });
-    expect(statSync(path.join(dataDir, 'feedback.json')).mode & 0o777).toBe(0o600);
+    expectMode(path.join(dataDir, 'feedback.json'), 0o600);
 
     const r = withStubFeedback(deps, review({}, [finding(), finding({ findingId: 'f-ffffffffffffffff' })]));
     expect(r.findings[0].feedback).toMatchObject({ vote: 'down', reason: 'wrong' });
@@ -259,7 +259,7 @@ describe('unsuppress', () => {
     expect(withStubUnsuppress(deps, suppressed()).findings.every((x) => x.suppressed)).toBe(true);
     const res = await unsuppressFinding(deps, ID, FID);
     expect(res).toMatchObject({ reviewId: ID, findingId: FID, suppressed: false });
-    expect(statSync(path.join(dataDir, 'unsuppressed.json')).mode & 0o777).toBe(0o600);
+    expectMode(path.join(dataDir, 'unsuppressed.json'), 0o600);
     const r = withStubUnsuppress(deps, suppressed());
     expect(r.findings[0]).toMatchObject({ suppressed: false, suppressionReason: null, locallyUnsuppressed: true });
     expect(r.findings[1].suppressed).toBe(true);

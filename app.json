@@ -26,8 +26,8 @@
   "skills": ["skills/code-review"],
   "mcpServers": {
     "code-reviewer": {
-      "command": "/bin/sh",
-      "args": ["-c", "exec ~/.kiro/crew/apps/kiro-code-reviewer/bin/kiro-code-reviewer-mcp"],
+      "command": "node",
+      "args": ["${HOME}/.kiro/crew/apps/kiro-code-reviewer/dist/server.mjs"],
       "timeout": 150000,
       "autoApprove": [
         "code_review_prepare",
@@ -65,15 +65,11 @@
       "UpdateCodeReviewFeedback"
     ]
   },
-  "setup": {
-    "onEnable": "bash setup/on_enable.sh",
-    "onEnableTimeout": 30
-  },
   "dependencies": {
     "commands": ["git", "node"]
   },
   "platform": {
-    "os": ["macos", "linux"]
+    "os": ["macos", "linux", "windows"]
   },
   "backend": {
     "entryPoint": "dist/ui-backend.mjs",
