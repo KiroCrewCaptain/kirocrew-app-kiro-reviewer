@@ -10,7 +10,7 @@ import { toErrorResult } from '../src/errors.js';
 import { getTool } from '../src/tools/get.js';
 import { statusTool } from '../src/tools/status.js';
 import { suppressTool } from '../src/tools/suppress.js';
-import { makeDeps, rm, tempDir, withoutRestFake } from './helpers.js';
+import { makeDeps, POSIX, rm, tempDir, withoutRestFake } from './helpers.js';
 
 const REV = 'rev-0123456789abcdef01234567';
 const FINDING = 'f-0123456789abcdef';
@@ -90,7 +90,7 @@ describe('bff transport config', () => {
     expect(loadServiceConfig(bffEnv({ KIRO_API_KEY: undefined })).bff?.apiKey).toBe(KEY);
   });
 
-  it('refuses a key file other users can read', () => {
+  it.runIf(POSIX)('refuses a key file other users can read', () => {
     const file = path.join(dataDir, API_KEY_FILE);
     writeFileSync(file, KEY);
     chmodSync(file, 0o644);

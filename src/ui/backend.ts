@@ -21,6 +21,7 @@ import {
 import { AGENT_TOOLS_ROUTE, callAgentTool } from '../tools/agentTools.js';
 import { ToolError } from '../errors.js';
 import { recordReview } from '../history.js';
+import { exitIfNodeTooOld } from '../nodeVersion.js';
 import { awaitingContext, displayOutcome } from '../render.js';
 import { defaultClock, FINDING_ID_RE, REVIEW_ID_RE, type ToolDeps } from '../tools/common.js';
 import { suppressTool } from '../tools/suppress.js';
@@ -364,6 +365,7 @@ function isEntryPoint(): boolean {
 }
 
 if (isEntryPoint()) {
+  exitIfNodeTooOld();
   const log = (msg: string): void => {
     process.stderr.write(`[kiro-code-reviewer-ui] ${msg}\n`);
   };

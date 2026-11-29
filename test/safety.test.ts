@@ -11,8 +11,8 @@ let top: string;
 let outside: string;
 
 beforeEach(() => {
-  top = realpathSync(tempDir('kcr-safety-'));
-  outside = realpathSync(tempDir('kcr-outside-'));
+  top = realpathSync.native(tempDir('kcr-safety-'));
+  outside = realpathSync.native(tempDir('kcr-outside-'));
   write(top, 'src/users.ts', 'export {};\n');
   write(top, 'src/id_generator.ts', 'export {};\n');
   write(top, 'docs/env.md', '# env\n');

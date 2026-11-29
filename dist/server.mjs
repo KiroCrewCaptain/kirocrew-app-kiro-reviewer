@@ -38226,6 +38226,21 @@ function toErrorResult(err) {
 }
 __name(toErrorResult, "toErrorResult");
 
+// src/nodeVersion.ts
+var MIN_NODE_MAJOR = 22;
+function nodeTooOld(version2 = process.versions.node) {
+  return Number(version2.split(".")[0]) >= MIN_NODE_MAJOR ? null : `Node.js >= ${MIN_NODE_MAJOR} is required (found ${version2}).`;
+}
+__name(nodeTooOld, "nodeTooOld");
+function exitIfNodeTooOld() {
+  const why = nodeTooOld();
+  if (why === null) return;
+  process.stderr.write(`kiro-code-reviewer: ${why}
+`);
+  process.exit(1);
+}
+__name(exitIfNodeTooOld, "exitIfNodeTooOld");
+
 // src/tools/common.ts
 var CLIENT_VERSION = "0.1.0";
 var REVIEW_ID_RE = /^rev-[0-9a-f]{24}$/;
@@ -39943,7 +39958,7 @@ function checkRequestPath(top, rel) {
   if (isDeniedPath(rel)) return { ok: false, reason: "DENYLISTED" };
   let real;
   try {
-    real = realpathSync(path.resolve(top, rel));
+    real = realpathSync.native(path.resolve(top, rel));
   } catch {
     return { ok: false, reason: "NOT_FOUND" };
   }
@@ -40053,7 +40068,7 @@ function resolveContextPath(top, rel) {
   const abs = path2.resolve(top, rel);
   let real;
   try {
-    real = realpathSync2(abs);
+    real = realpathSync2.native(abs);
   } catch {
     throw new ToolError("CONTEXT_NOT_FOUND", "A context file does not exist.");
   }
@@ -40072,7 +40087,7 @@ __name(resolveContextPath, "resolveContextPath");
 async function openRepo(repoPath) {
   let realRepo;
   try {
-    realRepo = realpathSync2(repoPath);
+    realRepo = realpathSync2.native(repoPath);
   } catch {
     throw new ToolError("NOT_A_GIT_REPO", "repoPath does not exist.");
   }
@@ -40082,7 +40097,7 @@ async function openRepo(repoPath) {
   } catch {
     throw new ToolError("NOT_A_GIT_REPO", "repoPath is not a git repository.");
   }
-  if (realpathSync2(top) !== realRepo) {
+  if (realpathSync2.native(top) !== realRepo) {
     throw new ToolError("NOT_A_GIT_REPO", "repoPath must be the repository root (git rev-parse --show-toplevel).");
   }
   let headSha;
@@ -42321,6 +42336,7 @@ function isEntryPoint() {
 }
 __name(isEntryPoint, "isEntryPoint");
 if (isEntryPoint()) {
+  exitIfNodeTooOld();
   const server = createServer();
   await server.connect(new StdioServerTransport());
   log("MCP server started on stdio");

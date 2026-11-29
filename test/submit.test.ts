@@ -1,14 +1,14 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toErrorResult } from '../src/errors.js';
 import { STAGING_TTL_MS } from '../src/staging.js';
 import { prepareTool } from '../src/tools/prepare.js';
 import { submitTool } from '../src/tools/submit.js';
-import { fakeClock, jsonResponse, makeDeps, makeRepo, rm, tempDir, type FakeClock } from './helpers.js';
+import { expectMode, fakeClock, jsonResponse, makeDeps, makeRepo, rm, tempDir, type FakeClock } from './helpers.js';
 
 let repo: string;
 let dataDir: string;
@@ -55,9 +55,9 @@ describe('code_review_prepare staging', () => {
     const p = await prepare();
     expect(fetchSpy).not.toHaveBeenCalled();
     const dir = path.join(dataDir, 'prepared');
-    expect(statSync(dir).mode & 0o777).toBe(0o700);
+    expectMode(dir, 0o700);
     const file = path.join(dir, `${p.preparedId}.json`);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expectMode(file, 0o600);
     expect(p.preparedId).toMatch(/^prep-[0-9a-f]{16}$/);
     expect(p.payloadDigest).toMatch(/^[0-9a-f]{64}$/);
   });

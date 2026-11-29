@@ -82,13 +82,13 @@ The recording shows the page only, not a chat with the agent.</sub>
 4. The app installs switched off. Choose **Enable** on its page. It then shows up under **Apps** in the sidebar and in
    **Apps → Library**.
 
-**What you need:** a Mac or a Linux computer with `git` and Node.js 22 or newer installed, and a Kiro account. The
+**What you need:** a Mac, Linux or Windows computer with `git` and Node.js 22 or newer installed, and a Kiro account. The
 **Kiro Reviewer** page uses the Kiro sign-in you already have in Kiro Crew (**Settings → Agent → Kiro sign-in**). To
 ask for reviews in chat you also need a Kiro API key; see [First run](#first-run). Chat tool results appear as a card
 only when the shared MCP gateway is on (**Settings → Shared MCP gateway**); otherwise you get the same information as
 plain text.
 
-**Runs its own code:** this app ships a page backend, an MCP server and an enable-time check script, so Kiro Crew runs it
+**Runs its own code:** this app ships a page backend and an MCP server, so Kiro Crew runs it
 only for a third-party app you trust. If Crew refuses the install or the enable with `app_execution_denied`, turn on
 **Settings → Security → Third-party apps** (`agent.apps_allow_third_party` in `config.json`), or trust this app alone as
 in step 3 above.
@@ -130,7 +130,8 @@ Limits you will meet:
 
 ## Settings & data
 
-- **Where your data lives:** `~/.kiro/crew/apps/kiro-code-reviewer/data/` (or under `$KIROCREW_HOME` if you set it).
+- **Where your data lives:** `~/.kiro/crew/apps/kiro-code-reviewer/data/` (or under `$KIROCREW_HOME` if you set it; on
+  Windows, `%USERPROFILE%\.kiro\crew\apps\kiro-code-reviewer\data\`).
   It holds your list of reviews, the diffs this computer sent, and optional settings in `config.json`. Prepared
   payloads are kept for 30 minutes.
 - **What leaves your computer:** only after you say yes, the redacted diff, commit messages (no author names, emails or
@@ -138,7 +139,8 @@ Limits you will meet:
   (or `https://eu-central-1.app.kiro.dev` if you pick the Europe region on the page). Your API key goes only to that
   address.
 - **Your API key:** set `KIRO_API_KEY`, or save it as the first line of `data/kiro-api-key` and make it private with
-  `chmod 600`. It is never stored in the app's code or settings.
+  `chmod 600` (on Windows there is nothing to run: the folder is inside your user profile). It is never stored in the
+  app's code or settings.
 - **Turn it off:** **Apps → Library**, open the **⋯** menu on Kiro Reviewer, choose **Disable**. Your data is kept.
 - **Remove it:** the same menu, **Uninstall**. **Keep app data** is ticked by default; untick it to delete the data too.
 
@@ -319,6 +321,7 @@ place. **The MCP tools** call the BFF directly with a Kiro API key, because the 
 sign-in vault. Give the server a key:
 
 - `KIRO_API_KEY`, or the first line of `<dataDir>/kiro-api-key` (the file must not be readable by others: `chmod 600`).
+  Windows has no such permission bits, so the check is skipped there.
 
 Endpoint and region:
 
@@ -374,8 +377,7 @@ Crew's Python (usage in the script); it exits non-zero unless both hook routes r
 ### Naming
 
 App id `kiro-code-reviewer` (install path `~/.kiro/crew/apps/kiro-code-reviewer/`), MCP server `code-reviewer`,
-launcher `bin/kiro-code-reviewer-mcp`, skill `skills/code-review`. The MCP tool names (`code_review_*`) name the
-action, not the product.
+skill `skills/code-review`. The MCP tool names (`code_review_*`) name the action, not the product.
 
 ### Service results shown
 
@@ -497,8 +499,14 @@ The implementation never changes your Crew configuration. To install for real:
 
 Limitations:
 
-- The launcher path in `app.json` is `~/.kiro/crew/apps/kiro-code-reviewer/bin/kiro-code-reviewer-mcp`. A non-default
-  `KIROCREW_HOME` requires editing that `command` (kiro-cli expands `~` in `command` but not in `args`).
+- `app.json` starts the MCP server as `node ${HOME}/.kiro/crew/apps/kiro-code-reviewer/dist/server.mjs`, with no
+  shell, so the same entry works on Windows. Kiro Crew finds `node` on its MCP search path (Homebrew, nvm, fnm, Volta
+  and the like) and expands `${HOME}` in `args` (from `USERPROFILE` on Windows). A non-default `KIROCREW_HOME` requires
+  editing that path.
+- The app declares no `setup` hooks: Kiro Crew runs them through `/bin/bash` and refuses them on Windows, which fails
+  the enable. Both entry points check for Node.js 22 themselves (`src/nodeVersion.ts`).
+- Windows: the page backend is a child process, and Kiro Crew has no sandbox for it there, so it runs unconfined unless
+  the host forbids that. The tests run on Windows in CI; a full install on a Windows Kiro Crew has not been observed.
 - Whether the installed kiro-cli honors `autoApprove` is unverified. If it is ignored, `prepare` and `get` also prompt
   (safe, but noisy). Still unobserved: the smoke harness drives the MCP server directly, and the real
   install is a manual user step. Record the observed behavior here after the first real install.

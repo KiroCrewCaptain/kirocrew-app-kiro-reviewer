@@ -2,14 +2,25 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { createHash, createHmac } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readHistory, recordReview } from '../src/history.js';
 import { createUiServer, MAX_BODY_BYTES, verifyProxySignature } from '../src/ui/backend.js';
-import { ENDPOINT, finding, jsonResponse, makeDeps, review, rm, tempDir, withoutRestFake } from './helpers.js';
+import {
+  ENDPOINT,
+  expectMode,
+  finding,
+  POSIX,
+  jsonResponse,
+  makeDeps,
+  review,
+  rm,
+  tempDir,
+  withoutRestFake,
+} from './helpers.js';
 
 // Loosely typed on purpose: tests probe response fields of several shapes.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -432,7 +443,7 @@ describe('ui backend over the Kiro transport', () => {
     expect(saved.json).toEqual({ set: true, source: 'file', last4: '1234' });
     expect(JSON.stringify(saved.json)).not.toContain('secret');
     expect(readFileSync(file, 'utf8')).toBe('ksk_secretsecretsecret1234\n');
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expectMode(file, 0o600);
 
     await call('POST', '/api/api-key', { key: 'ksk_otherotherother5678' });
     expect(readFileSync(file, 'utf8')).toBe('ksk_otherotherother5678\n');
@@ -489,7 +500,7 @@ describe('ui backend over the Kiro transport', () => {
     expect((await call('GET', '/api/api-key')).json).toEqual({ set: true, source: 'env' });
   });
 
-  it('reports a key file others can read instead of failing', async () => {
+  it.runIf(POSIX)('reports a key file others can read instead of failing', async () => {
     const { call, deps } = await start();
     delete deps.env.KIRO_API_KEY;
     writeFileSync(path.join(dataDir, 'kiro-api-key'), 'ksk_x\n', { mode: 0o644 });

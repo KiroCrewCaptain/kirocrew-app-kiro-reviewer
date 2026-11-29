@@ -1,0 +1,2 @@
+# LF everywhere, on Windows checkouts too: prettier checks for it and dist/ is committed.
+* text=auto eol=lf

@@ -1,12 +1,12 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-import { statSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HISTORY_MAX, readHistory, recordReview } from '../src/history.js';
 import { submitTool } from '../src/tools/submit.js';
-import { jsonResponse, makeDeps, makeRepo, rm, tempDir } from './helpers.js';
+import { expectMode, jsonResponse, makeDeps, makeRepo, rm, tempDir } from './helpers.js';
 import { prepareTool } from '../src/tools/prepare.js';
 
 let dataDir: string;
@@ -30,7 +30,7 @@ describe('history', () => {
     recordReview(dataDir, { reviewId: id(1), trackedAt: 'c', headRef: 'changed' });
     expect(readHistory(dataDir).map((e) => e.reviewId)).toEqual([id(2), id(1)]);
     expect(readHistory(dataDir)[1].headRef).toBe('one');
-    expect(statSync(path.join(dataDir, 'reviews.json')).mode & 0o777).toBe(0o600);
+    expectMode(path.join(dataDir, 'reviews.json'), 0o600);
   });
 
   it('drops the stored payload of a trimmed review', async () => {
