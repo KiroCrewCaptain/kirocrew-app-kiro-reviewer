@@ -38242,7 +38242,7 @@ function exitIfNodeTooOld() {
 __name(exitIfNodeTooOld, "exitIfNodeTooOld");
 
 // src/tools/common.ts
-var CLIENT_VERSION = "0.1.0";
+var CLIENT_VERSION = "0.1.1";
 var REVIEW_ID_RE = /^rev-[0-9a-f]{24}$/;
 var FINDING_ID_RE = /^f-[0-9a-f]{16}$/;
 var DIGEST_RE = /^[0-9a-f]{64}$/;

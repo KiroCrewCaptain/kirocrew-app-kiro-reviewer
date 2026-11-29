@@ -91,7 +91,7 @@ send({
   method: 'ui/initialize',
   params: {
     protocolVersion: PROTOCOL,
-    appInfo: { name: 'kiro-code-reviewer-card', version: '0.1.0' },
+    appInfo: { name: 'kiro-code-reviewer-card', version: '0.1.1' },
     appCapabilities: {},
   },
 });
