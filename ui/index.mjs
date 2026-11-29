@@ -1645,10 +1645,16 @@ function ViewTabs({ value, onChange }) {
   );
 }
 
-function RegionCard({ region, disabled, onChange }) {
+function RegionCard({ region, fromSignIn, disabled, onChange }) {
   return h('section', { className: 'kcr-card kcr-key', 'aria-label': 'Kiro region' }, [
     h('div', { key: 'h', className: 'kcr-key-h' }, h('span', { className: 'kcr-key-t' }, 'Kiro region')),
-    h('p', { key: 'p', className: 'kcr-key-p' }, 'The region whose reviews this page shows.'),
+    h(
+      'p',
+      { key: 'p', className: 'kcr-key-p' },
+      fromSignIn
+        ? 'This page shows the reviews from the region of your Kiro sign-in. The region chosen here applies only to reviews sent with a Kiro API key.'
+        : 'The region whose reviews this page shows.',
+    ),
     h(
       'select',
       {
@@ -2013,6 +2019,7 @@ export default function KiroCodeReviewer() {
             ? h(RegionCard, {
                 key: 'rg',
                 region: status.kiroRegion,
+                fromSignIn: status.regionFromSignIn === true,
                 disabled: switchingRegion,
                 onChange: changeRegion,
               })

@@ -9,9 +9,11 @@ process can read the sign-in vault (:mod:`kiro_token`).
 
 * ``POST /kiro/{operation}``: a JSON object in, the BFF's output map out as JSON. Only the
   operations in :data:`OPERATIONS` are forwarded. A byte string in the output is sent as
-  base64 text and a timestamp as ISO-8601.
+  base64 text and a timestamp as ISO-8601. Kiro Crew 0.14 and later answers this path with
+  its own Kiro call route (``app.json`` ``permissions.kiroOperations``), so this route
+  serves only older versions.
 * ``GET /kiro/status``: whether a sign-in is stored and which identity it names, with no
-  BFF call.
+  BFF call, and whether Kiro Crew answers the ``POST`` route (``crewKiroCalls``).
 
 Callers: this app's own backend (its app token) and the dashboard owner. Every other
 caller is refused. The BFF endpoint is ``https://app.kiro.dev`` unless the app's
@@ -83,6 +85,8 @@ OPERATIONS = frozenset(
 )
 #: A review payload is capped at 200,000 bytes by the service; this leaves room for the envelope.
 MAX_REQUEST_BYTES = 1024 * 1024
+#: The App Kit level from which Kiro Crew answers ``POST /kiro/{operation}`` itself.
+CREW_KIRO_CALLS_LEVEL = 12
 SIGN_IN_HINT = "Sign in to Kiro in Kiro Crew: Settings → Kiro account."
 
 
@@ -193,18 +197,22 @@ def make_routes(
         refused = await _caller_refused(request, ctx, "kiro_status")
         if refused is not None:
             return refused
+        crew = {"crewKiroCalls": ctx.sdk_level >= CREW_KIRO_CALLS_LEVEL}
         try:
             credential = await tokens.credential()
         except NotSignedIn:
-            return web.json_response({"signedIn": False, "hint": SIGN_IN_HINT})
+            return web.json_response({"signedIn": False, "hint": SIGN_IN_HINT, **crew})
         except SignInUnavailable as exc:
-            return web.json_response({"signedIn": False, "error": str(exc), "hint": SIGN_IN_HINT})
+            return web.json_response(
+                {"signedIn": False, "error": str(exc), "hint": SIGN_IN_HINT, **crew}
+            )
         return web.json_response(
             {
                 "signedIn": True,
                 "idp": credential.idp,
                 "profileArn": credential.profile_arn,
                 "tokenType": credential.token_type,
+                **crew,
             }
         )
 

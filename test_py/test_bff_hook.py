@@ -360,8 +360,9 @@ def test_check_endpoint_refuses_the_rest(bad):
 
 
 class _Ctx:
-    def __init__(self, owner: bool) -> None:
+    def __init__(self, owner: bool, sdk_level: int = 9) -> None:
         self.owner = owner
+        self.sdk_level = sdk_level
         self.gated: list[str] = []
 
     async def require_owner(self, request: web.Request, operation: str) -> web.Response | None:
@@ -540,8 +541,21 @@ async def test_status_reports_the_identity_without_the_token(fake):
         "idp": "AWSIdC",
         "profileArn": ARN,
         "tokenType": "EXTERNAL_IDP",
+        "crewKiroCalls": False,
     }
     assert TOKEN not in text and fake.seen == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sign_in", [CRED, NotSignedIn("none")])
+async def test_status_says_when_crew_answers_the_kiro_calls(fake, sign_in):
+    client, ctx = await _route_client(FakeTokens(sign_in), fake.base, app="kiro-code-reviewer")
+    ctx.sdk_level = 12
+    try:
+        body = await (await client.get("/api/apps/kiro-code-reviewer/kiro/status")).json()
+    finally:
+        await client.close()
+    assert body["crewKiroCalls"] is True
 
 
 def test_read_endpoint(tmp_path: Path):

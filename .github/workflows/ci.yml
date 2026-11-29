@@ -61,6 +61,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # dist/ is committed (an install from a git URL does not build), so it must match the source.
+      - name: Check the committed bundle is current
+        run: git diff --exit-code -- dist
+
       - name: Lint
         run: npm run lint
 
