@@ -406,8 +406,28 @@ describe('ui backend over the Kiro transport', () => {
     expect(res.json.error.code).toBe('KIRO_SIGN_IN_REQUIRED');
   });
 
+  it('answers 409 with what to do when the owner has not approved the Kiro operations', async () => {
+    const { call } = await startKiro(() =>
+      jsonResponse(403, { error: 'The owner has not approved it.', code: 'operation_not_approved', upstream: null }),
+    );
+    const res = await call('GET', '/api/reviews');
+    expect(res.status).toBe(409);
+    expect(res.json.error.code).toBe('KIRO_OPERATIONS_NOT_APPROVED');
+    expect(res.json.error.message).toContain('Approve these Kiro operations');
+  });
+
+  it('says the region comes from the sign-in where Crew makes the Kiro calls', async () => {
+    const crew = await startKiro(() => jsonResponse(200, { signedIn: true, crewKiroCalls: true }));
+    expect((await crew.call('GET', '/api/status')).json).toMatchObject({
+      configured: true,
+      kiroRegion: 'us-east-1',
+      regionFromSignIn: true,
+    });
+  });
+
   it('saves the Kiro region and reports it in the status', async () => {
     const { call } = await startKiro(() => jsonResponse(200, { signedIn: true }));
+    expect((await call('GET', '/api/status')).json).not.toHaveProperty('regionFromSignIn');
     expect((await call('GET', '/api/status')).json.kiroRegion).toBe('us-east-1');
     writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({ transport: 'kiro' }));
     expect((await call('POST', '/api/kiro-region', { region: 'eu-central-1' })).status).toBe(200);

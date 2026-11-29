@@ -8,7 +8,8 @@ import path from 'node:path';
 import { ToolError } from '../errors.js';
 
 /**
- * Client for the in-gateway Kiro BFF routes (`backend/routes.py`), used by the page backend.
+ * Client for the gateway's Kiro call routes, used by the page backend: Crew's own route from Crew 0.14,
+ * this app's hook (`backend/routes.py`) before that.
  * It signs in to the gateway with the app secret the gateway gave this process, then posts the
  * operation. The Kiro sign-in itself never reaches this process: the gateway attaches it.
  * Secrets, tokens and request bodies are never logged or put in an error message.
@@ -83,11 +84,39 @@ export function gatewayTarget(env: Env): GatewayTarget {
   return { name, origin: url.origin, port: url.port, secret };
 }
 
-/** The gateway's own `{"error": "..."}` refusals; the hook's errors are `{"error": {code, message}}`. */
-function isGatewayRefusal(status: number, body: unknown): boolean {
-  if (status !== 401 && status !== 403) return false;
-  const e = body !== null && typeof body === 'object' ? (body as { error?: unknown }).error : undefined;
-  return !(e !== null && typeof e === 'object' && typeof (e as { code?: unknown }).code === 'string');
+/** 403s of Crew's Kiro call route that a new app token does not change. */
+const GRANT_REFUSALS = new Set(['operation_not_approved', 'app_disabled']);
+const MAX_MESSAGE = 300;
+
+interface Failure {
+  /** '' when the reply names none. */
+  code: string;
+  message: string;
+  /** The hook's `{"error": {code, message}}`; the gateway's own replies are `{"error": "...", "code": "..."}`. */
+  hook: boolean;
+  /** The BFF's own error, which Crew's Kiro call route passes along. */
+  upstream?: { status: number; type: string; message: string };
+}
+
+/** Reads a failed reply in either shape: the hook's (Crew before 0.14) or the gateway's own. */
+function failureOf(status: number, body: unknown): Failure {
+  const b = body !== null && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+  const text = (v: unknown): string => (typeof v === 'string' && v ? v.slice(0, MAX_MESSAGE) : `HTTP ${status}`);
+  if (b.error !== null && typeof b.error === 'object') {
+    const e = b.error as { code?: unknown; message?: unknown };
+    if (typeof e.code === 'string') return { code: e.code, message: text(e.message), hook: true };
+  }
+  return {
+    code: typeof b.code === 'string' ? b.code : '',
+    message: text(b.error),
+    hook: false,
+    ...(b.upstream !== null && typeof b.upstream === 'object' ? { upstream: b.upstream as Failure['upstream'] } : {}),
+  };
+}
+
+/** A 401/403 from the gateway's token check, as opposed to an answer about the operation. */
+function isGatewayRefusal(status: number, failure: Failure): boolean {
+  return (status === 401 || status === 403) && !failure.hook && !GRANT_REFUSALS.has(failure.code);
 }
 
 async function readJson(res: Response): Promise<unknown> {
@@ -158,37 +187,59 @@ export class GatewayClient {
     payload?: unknown,
   ): Promise<{ status: number; body: unknown }> {
     let out = await this.send(method, path, payload);
-    if (isGatewayRefusal(out.status, out.body)) {
+    if (isGatewayRefusal(out.status, failureOf(out.status, out.body))) {
       this.token = undefined;
       out = await this.send(method, path, payload);
     }
     return out;
   }
 
-  /** Calls one BFF operation through the hook and returns its output. */
+  /**
+   * Calls one BFF operation and returns its output. `POST /kiro/{operation}` is Crew's own Kiro call route from
+   * Crew 0.14 (it forwards the operations in app.json `permissions.kiroOperations` the owner approved) and this
+   * app's hook before that.
+   */
   async call<T = unknown>(operation: string, payload: Record<string, unknown>): Promise<T> {
     if (!OPERATION_RE.test(operation)) throw new ToolError('VALIDATION_ERROR', 'Invalid Kiro operation name.');
     const { status, body } = await this.request('POST', `/kiro/${operation}`, payload);
     if (status >= 200 && status < 300) return body as T;
-    const e = (body !== null && typeof body === 'object' ? (body as { error?: unknown }).error : undefined) as
-      { code?: unknown; message?: unknown } | undefined;
-    const code = typeof e?.code === 'string' ? e.code : 'UNKNOWN';
-    const message = typeof e?.message === 'string' ? e.message.slice(0, 300) : `HTTP ${status}`;
-    if (code.startsWith('KIRO_SIGN_IN_')) throw new ToolError(code, message);
-    if (isGatewayRefusal(status, body)) throw unavailable(`the gateway refused the app token (HTTP ${status})`);
+    const failure = failureOf(status, body);
+    const signIn = failure.code.toUpperCase();
+    if (signIn.startsWith('KIRO_SIGN_IN_')) throw new ToolError(signIn, failure.message);
+    if (isGatewayRefusal(status, failure)) throw unavailable(`the gateway refused the app token (HTTP ${status})`);
+    if (failure.code === 'operation_not_approved') {
+      throw new ToolError(
+        'KIRO_OPERATIONS_NOT_APPROVED',
+        'Kiro Crew has not been allowed to make this app’s Kiro calls yet. Open the Kiro Reviewer app’s page in ' +
+          'Apps → Library, choose “Approve these Kiro operations”, then reload this page.',
+      );
+    }
     // Shaped like callApi's errors so statusFor and the page treat both transports alike.
-    throw new ToolError('SERVICE_ERROR', `${code}: ${message}`, { httpStatus: status, serviceCode: code });
+    const up = failure.upstream;
+    if (failure.code === 'kiro_operation_failed' && up) {
+      const serviceCode = up.type || 'BFF_ERROR';
+      throw new ToolError('SERVICE_ERROR', `${serviceCode}: ${up.message || failure.message}`, {
+        httpStatus: up.status >= 400 && up.status < 500 ? up.status : 502,
+        serviceCode,
+      });
+    }
+    const serviceCode = failure.code || 'UNKNOWN';
+    throw new ToolError('SERVICE_ERROR', `${serviceCode}: ${failure.message}`, { httpStatus: status, serviceCode });
   }
 
-  /** Whether the gateway holds a Kiro sign-in; makes no BFF call. */
-  async signInStatus(): Promise<{ signedIn: boolean; idp?: string; hint?: string }> {
+  /**
+   * Whether the gateway holds a Kiro sign-in; makes no BFF call. `crewKiroCalls` is set where Crew's own route
+   * makes the calls, which go to the region of the sign-in and not to config.json `kiroRegion`.
+   */
+  async signInStatus(): Promise<{ signedIn: boolean; crewKiroCalls: boolean; idp?: string; hint?: string }> {
     const { status, body } = await this.request('GET', '/kiro/status');
     if (status !== 200 || body === null || typeof body !== 'object') {
       throw unavailable(`the status route answered HTTP ${status}`);
     }
-    const b = body as { signedIn?: unknown; idp?: unknown; hint?: unknown };
+    const b = body as { signedIn?: unknown; crewKiroCalls?: unknown; idp?: unknown; hint?: unknown };
     return {
       signedIn: b.signedIn === true,
+      crewKiroCalls: b.crewKiroCalls === true,
       ...(typeof b.idp === 'string' ? { idp: b.idp } : {}),
       ...(typeof b.hint === 'string' ? { hint: b.hint } : {}),
     };

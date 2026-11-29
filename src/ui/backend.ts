@@ -89,6 +89,7 @@ function statusFor(err: ToolError): number {
     case 'CONFIG_INVALID_ENDPOINT':
     case 'KIRO_SIGN_IN_REQUIRED':
     case 'KIRO_SIGN_IN_REFUSED':
+    case 'KIRO_OPERATIONS_NOT_APPROVED':
       return 409;
     default:
       return 502;
@@ -193,6 +194,8 @@ async function route(
             configured: kiro.signedIn,
             transport: 'kiro',
             kiroRegion: loadKiroRegion(deps.env),
+            // Crew's own route sends the page's calls to the sign-in's region, whatever kiroRegion says.
+            ...(kiro.crewKiroCalls ? { regionFromSignIn: true } : {}),
             ...(kiro.idp ? { idp: kiro.idp } : {}),
             ...(kiro.signedIn ? {} : { code: 'KIRO_SIGN_IN_REQUIRED', message: kiro.hint ?? 'Not signed in to Kiro.' }),
           },

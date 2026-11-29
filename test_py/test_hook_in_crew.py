@@ -53,6 +53,7 @@ async def test_crew_loads_the_hook_and_serves_its_routes(tmp_path, monkeypatch):
         name=APP,
         data_dir=app_dir / "data",
         health=SimpleNamespace(mark_degraded=degraded.append),
+        sdk_level=9,
     )
 
     async def require_owner(request, operation):
