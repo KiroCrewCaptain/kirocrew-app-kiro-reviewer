@@ -45,14 +45,13 @@ function firstReply(home: string, crewHome?: string): Promise<string> {
     let err = '';
     child.stdout.on('data', (chunk: Buffer) => {
       out += chunk.toString('utf8');
-      if (!out.includes('\n')) return;
-      child.kill();
-      resolve(out.split('\n')[0]);
+      if (out.includes('\n')) child.kill();
     });
     child.stderr.on('data', (chunk: Buffer) => (err += chunk.toString('utf8')));
     child.on('error', reject);
-    // 'close', not 'exit': it fires after stdout and stderr have been read to the end.
-    child.on('close', (code) => reject(new Ended(code, err)));
+    // Settles on 'close', not 'exit': by then stdout and stderr have been read to the end, and the child no longer
+    // holds its working directory, which Windows would refuse to remove.
+    child.on('close', (code) => (out.includes('\n') ? resolve(out.split('\n')[0]) : reject(new Ended(code, err))));
     child.stdin.write(`${JSON.stringify(INITIALIZE)}\n`);
   });
 }
