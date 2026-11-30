@@ -98,10 +98,10 @@ describe('bff transport config', () => {
     expect(() => loadServiceConfig(bffEnv({ KIRO_API_KEY: undefined }))).toThrow(/must not be readable by others/);
   });
 
-  it('keeps its data under Kiro Crew’s home: KIROCREW_HOME, else ~/.kiro/crew', () => {
-    const tail = path.join('apps', 'kiro-code-reviewer', 'data');
-    expect(resolveDataDir({ KIROCREW_HOME: dataDir })).toBe(path.join(dataDir, tail));
-    expect(resolveDataDir({})).toBe(path.join(os.homedir(), '.kiro', 'crew', tail));
+  it('keeps its data where earlier versions did, whatever KIROCREW_HOME says', () => {
+    const legacy = path.join(os.homedir(), '.kiro', 'crew', 'apps', 'kiro-code-reviewer', 'data');
+    expect(resolveDataDir({})).toBe(legacy);
+    expect(resolveDataDir({ KIROCREW_HOME: dataDir })).toBe(legacy);
     expect(resolveDataDir({ KIROCREW_HOME: dataDir, KIRO_CODE_REVIEWER_DATA_DIR: dataDir })).toBe(dataDir);
   });
 

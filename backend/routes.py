@@ -26,6 +26,7 @@ import asyncio
 import base64
 import json
 import logging
+import os
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -111,6 +112,21 @@ def _jsonable(value: Any) -> Any:
     if isinstance(value, datetime):
         return value.isoformat()
     return value
+
+
+def data_dir() -> Path:
+    """The directory the page backend saves ``config.json`` in (``resolveDataDir`` in ``src/config.ts``).
+
+    Not ``ctx.data_dir``: that follows ``KIROCREW_HOME`` and the page backend's does not, so under a
+    non-default home the hook would miss the region and endpoint the page saved.
+    """
+    override = os.environ.get("KIRO_CODE_REVIEWER_DATA_DIR", "").strip()
+    if not override:
+        return Path.home() / ".kiro" / "crew" / "apps" / APP_NAME / "data"
+    # Only ``~`` and ``~/...`` name the home directory, as in ``expandHome`` there.
+    if override == "~" or override.startswith("~/"):
+        return Path(os.path.abspath(Path.home() / override[2:]))
+    return Path(os.path.abspath(override))
 
 
 def read_endpoint(data_dir: Path) -> str:
@@ -226,6 +242,5 @@ def register_routes(ctx: Any) -> list[Any]:
     """
     from kiro_crew.apps.route_registry import AppRoute
 
-    data_dir = Path(ctx.data_dir)
-    routes = make_routes(VaultTokenSource(), lambda: read_endpoint(data_dir))
+    routes = make_routes(VaultTokenSource(), lambda: read_endpoint(data_dir()))
     return [AppRoute(method=r.method, path=r.path, handler=r.handler) for r in routes]

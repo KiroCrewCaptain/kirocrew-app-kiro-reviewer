@@ -1680,8 +1680,7 @@ __name(gatewayClientFor, "gatewayClientFor");
 function resolveDataDir(env = process.env) {
   const fromEnv = env.KIRO_CODE_REVIEWER_DATA_DIR;
   if (fromEnv && fromEnv.trim() !== "") return path2.resolve(expandHome(fromEnv.trim()));
-  const crewHome = env.KIROCREW_HOME || path2.join(os2.homedir(), ".kiro", "crew");
-  return path2.join(path2.resolve(crewHome), "apps", "kiro-code-reviewer", "data");
+  return path2.join(os2.homedir(), ".kiro", "crew", "apps", "kiro-code-reviewer", "data");
 }
 __name(resolveDataDir, "resolveDataDir");
 function expandHome(p) {

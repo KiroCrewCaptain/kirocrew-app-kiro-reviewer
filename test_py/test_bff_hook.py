@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -556,6 +557,29 @@ async def test_status_says_when_crew_answers_the_kiro_calls(fake, sign_in):
     finally:
         await client.close()
     assert body["crewKiroCalls"] is True
+
+
+def test_data_dir_is_the_page_backends_not_the_one_under_crews_home(tmp_path: Path, monkeypatch):
+    legacy = Path.home() / ".kiro" / "crew" / "apps" / "kiro-code-reviewer" / "data"
+    monkeypatch.delenv("KIRO_CODE_REVIEWER_DATA_DIR", raising=False)
+    monkeypatch.setenv("KIROCREW_HOME", str(tmp_path / "crew-home"))
+    assert routes_mod.data_dir() == legacy
+    monkeypatch.setenv("KIRO_CODE_REVIEWER_DATA_DIR", f" {tmp_path} ")
+    assert routes_mod.data_dir() == tmp_path
+
+
+@pytest.mark.parametrize(
+    "override, expected",
+    [
+        ("~", Path.home()),
+        ("~/kcr/data", Path.home() / "kcr" / "data"),
+        # Not the home directory of a user named bob: src/config.ts expands only ~ and ~/.
+        ("~bob/data", Path(os.path.abspath("~bob/data"))),
+    ],
+)
+def test_data_dir_expands_home_as_the_page_backend_does(monkeypatch, override, expected):
+    monkeypatch.setenv("KIRO_CODE_REVIEWER_DATA_DIR", override)
+    assert routes_mod.data_dir() == expected
 
 
 def test_read_endpoint(tmp_path: Path):

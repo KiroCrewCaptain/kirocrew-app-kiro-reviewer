@@ -35,6 +35,8 @@ async def test_crew_loads_the_hook_and_serves_its_routes(tmp_path, monkeypatch):
     # also needs an install record proving local provenance, which this copy has none of.
     (home / "config.json").write_text(json.dumps({"agent": {"apps_allow_third_party": True}}))
     monkeypatch.setenv("KIROCREW_HOME", str(home))
+    # The hook reads config.json from the page backend's data directory; keep it off the real one.
+    monkeypatch.setenv("KIRO_CODE_REVIEWER_DATA_DIR", str(app_dir / "data"))
 
     from kiro_crew.apps.manifest import AppManifest
     from kiro_crew.apps.module_loader import unload_app_modules

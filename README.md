@@ -132,8 +132,8 @@ Limits you will meet:
 
 ## Settings & data
 
-- **Where your data lives:** `~/.kiro/crew/apps/kiro-code-reviewer/data/` (or under `$KIROCREW_HOME` if you set it; on
-  Windows, `%USERPROFILE%\.kiro\crew\apps\kiro-code-reviewer\data\`).
+- **Where your data lives:** `~/.kiro/crew/apps/kiro-code-reviewer/data/` (on Windows,
+  `%USERPROFILE%\.kiro\crew\apps\kiro-code-reviewer\data\`).
   It holds your list of reviews, the diffs this computer sent, and optional settings in `config.json`. Prepared
   payloads are kept for 30 minutes.
 - **What leaves your computer:** only after you say yes, the redacted diff, commit messages (no author names, emails or
@@ -337,8 +337,8 @@ Endpoint and region:
   (`https://eu-central-1.app.kiro.dev`). The page's region selector writes it; `bffEndpoint` wins over it. On Kiro
   Crew 0.14 and later the page's own calls go to the region of the Kiro sign-in instead (see
   [Kiro sign-in through the gateway](#kiro-sign-in-through-the-gateway-backend)).
-- `KIRO_CODE_REVIEWER_DATA_DIR`: default `apps/kiro-code-reviewer/data` under Kiro Crew's home (`KIROCREW_HOME`, else
-  `~/.kiro/crew`).
+- `KIRO_CODE_REVIEWER_DATA_DIR`: default `~/.kiro/crew/apps/kiro-code-reviewer/data`. It does not follow
+  `KIROCREW_HOME`, so data saved by earlier versions stays in use.
 
 No secrets are stored in the repo or the config; the API key stays in the local data dir.
 
@@ -527,7 +527,8 @@ Limitations:
   `${HOME}` path, which reached `node` unexpanded on Kiro Crew 0.13.1, so the server did not start.
   `test/launch.test.ts` starts the entry as declared on every platform in CI.
 - A non-default Kiro Crew home works only where `KIROCREW_HOME` is set in the environment the MCP server starts in.
-  Whether Kiro Crew passes it to an MCP server has not been observed; the page backend always gets it.
+  Whether Kiro Crew passes it to an MCP server has not been observed. The app's data stays under `~/.kiro/crew` either
+  way, and the gateway hook reads `config.json` from that same directory (`data_dir` in `backend/routes.py`).
 - The app declares no `setup` hooks: Kiro Crew runs them through `/bin/bash` and refuses them on Windows, which fails
   the enable. Both entry points check for Node.js 22 themselves (`src/nodeVersion.ts`).
 - Windows: the page backend is a child process, and Kiro Crew has no sandbox for it there, so it runs unconfined unless
