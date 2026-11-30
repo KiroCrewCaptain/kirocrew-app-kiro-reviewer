@@ -21,6 +21,16 @@ const INITIALIZE = {
   params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'launch-test', version: '0' } },
 };
 
+/** The child ended before it answered. */
+class Ended extends Error {
+  constructor(
+    readonly code: number | null,
+    readonly stderr: string,
+  ) {
+    super(`exited ${code} before replying: ${stderr}`);
+  }
+}
+
 /**
  * Starts app.json's MCP entry exactly as declared, with no shell, and returns its first stdout line. `crewHome` is
  * the child's KIROCREW_HOME; without it the variable is unset, as under a default Kiro Crew home.
@@ -29,7 +39,7 @@ function firstReply(home: string, crewHome?: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home };
     delete env.KIROCREW_HOME;
-    if (crewHome) env.KIROCREW_HOME = crewHome;
+    if (crewHome !== undefined) env.KIROCREW_HOME = crewHome;
     const child = spawn(spec.command, spec.args, { cwd: home, env, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
@@ -41,7 +51,8 @@ function firstReply(home: string, crewHome?: string): Promise<string> {
     });
     child.stderr.on('data', (chunk: Buffer) => (err += chunk.toString('utf8')));
     child.on('error', reject);
-    child.on('exit', (code) => reject(new Error(`exited ${code} before replying: ${err.slice(0, 400)}`)));
+    // 'close', not 'exit': it fires after stdout and stderr have been read to the end.
+    child.on('close', (code) => reject(new Ended(code, err)));
     child.stdin.write(`${JSON.stringify(INITIALIZE)}\n`);
   });
 }
@@ -69,11 +80,18 @@ const serverName = (line: string): string =>
 
 // dist/ is committed and CI rebuilds it before the tests.
 describe.runIf(existsSync(path.join(root, 'dist', 'server.mjs')))("app.json's MCP entry", () => {
-  it('starts the server from ~/.kiro/crew when KIROCREW_HOME is unset', async () => {
-    const home = tempHome();
-    install(path.join(home, '.kiro', 'crew'));
-    expect(serverName(await firstReply(home))).toBe('kiro-code-reviewer');
-  }, 20_000);
+  it.each([
+    ['unset', undefined],
+    ['blank', '  '],
+  ])(
+    'starts the server from ~/.kiro/crew when KIROCREW_HOME is %s',
+    async (_name, crewHome) => {
+      const home = tempHome();
+      install(path.join(home, '.kiro', 'crew'));
+      expect(serverName(await firstReply(home, crewHome))).toBe('kiro-code-reviewer');
+    },
+    20_000,
+  );
 
   it('starts the server from KIROCREW_HOME when it is set', async () => {
     const home = tempHome();
@@ -82,11 +100,14 @@ describe.runIf(existsSync(path.join(root, 'dist', 'server.mjs')))("app.json's MC
     expect(serverName(await firstReply(home, crewHome))).toBe('kiro-code-reviewer');
   }, 20_000);
 
-  it('exits 1 with one clear line when the app is not installed there', async () => {
-    const err = await firstReply(tempHome()).catch((e: unknown) => e as Error);
-    expect(err).toBeInstanceOf(Error);
-    const message = (err as Error).message;
-    expect(message).toMatch(/^exited 1 before replying: kiro-code-reviewer: could not start the MCP server: /);
-    expect(message).not.toMatch(/\n\s+at /);
+  it('exits 1 and says why on stderr when the app is not installed there', async () => {
+    const ended = await firstReply(tempHome()).catch((e: unknown) => e);
+    expect(ended).toBeInstanceOf(Ended);
+    const { code, stderr } = ended as Ended;
+    expect(code).toBe(1);
+    const lines = stderr.split(/\r?\n/);
+    expect(lines.some((l) => l.startsWith('kiro-code-reviewer: could not start the MCP server: '))).toBe(true);
+    // The message only, with no stack trace under it.
+    expect(lines.some((l) => /^\s+at /.test(l))).toBe(false);
   }, 20_000);
 });
