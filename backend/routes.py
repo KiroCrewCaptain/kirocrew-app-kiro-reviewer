@@ -121,9 +121,12 @@ def data_dir() -> Path:
     non-default home the hook would miss the region and endpoint the page saved.
     """
     override = os.environ.get("KIRO_CODE_REVIEWER_DATA_DIR", "").strip()
-    if override:
-        return Path(os.path.abspath(os.path.expanduser(override)))
-    return Path.home() / ".kiro" / "crew" / "apps" / APP_NAME / "data"
+    if not override:
+        return Path.home() / ".kiro" / "crew" / "apps" / APP_NAME / "data"
+    # Only ``~`` and ``~/...`` name the home directory, as in ``expandHome`` there.
+    if override == "~" or override.startswith("~/"):
+        return Path(os.path.abspath(Path.home() / override[2:]))
+    return Path(os.path.abspath(override))
 
 
 def read_endpoint(data_dir: Path) -> str:
