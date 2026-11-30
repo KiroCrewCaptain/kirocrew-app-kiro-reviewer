@@ -7,6 +7,8 @@
 
 **Get an AI review of your changes before you open the pull request.**
 
+> **Preview.** This feature is in preview.
+
 Kiro Reviewer is an app for [Kiro Crew](https://github.com/kirodotdev/KiroCrew),
 the open-source personal AI agent.
 
@@ -17,7 +19,7 @@ changes in chat. You ask for a review, the agent shows you exactly what would be
 change to the Kiro review service. The findings come back in the chat and on the page, placed under the changed lines
 they are about.
 
-**Get started:** Open **Apps → Discover**, find **Kiro Reviewer**, choose **Install**, then **Enable**. See [Install](#install) for the details.
+**Get started:** Open **Apps → Discover**, find **Kiro Reviewer (Preview)**, choose **Install**, then **Enable**. See [Install](#install) for the details.
 
 ## The problem it solves
 
@@ -74,8 +76,8 @@ The recording shows the page only, not a chat with the agent.</sub>
 **From the Kiro Crew App Store**
 
 1. In Kiro Crew, open **Apps → Discover** in the left sidebar.
-2. Search for **Kiro Reviewer** and choose **Install**.
-3. Kiro Crew asks **Trust “Kiro Reviewer” to run its own code?** The app needs its own code to read your git
+2. Search for **Kiro Reviewer (Preview)** and choose **Install**.
+3. Kiro Crew asks **Trust “Kiro Reviewer (Preview)” to run its own code?** The app needs its own code to read your git
    repository on your computer and to talk to the review service. Trusting it gives that code the same access Kiro Crew
    has (your files, your saved sign-ins and the internet), as the dialog says. Choose **Trust this app**. You can take it
    back later in **Settings → Security → Third-party apps**.
@@ -517,10 +519,12 @@ The implementation never changes your Crew configuration. To install for real:
 
 Limitations:
 
-- `app.json` starts the MCP server as `node ${HOME}/.kiro/crew/apps/kiro-code-reviewer/dist/server.mjs`, with no
-  shell, so the same entry works on Windows. Kiro Crew finds `node` on its MCP search path (Homebrew, nvm, fnm, Volta
-  and the like) and expands `${HOME}` in `args` (from `USERPROFILE` on Windows). A non-default `KIROCREW_HOME` requires
-  editing that path.
+- `app.json` starts the MCP server as `node -e <script>`, with no shell, so the same entry works on Windows. The script
+  imports `dist/server.mjs` from `.kiro/crew/apps/kiro-code-reviewer/` under the home directory and calls its `main()`.
+  It finds the home directory itself, because on enable Kiro Crew writes the entry to its agent config as declared.
+  0.1.1 declared a `${HOME}` path, which reached `node` unexpanded on Kiro Crew 0.13.1, so the server did not start.
+  `test/launch.test.ts` starts the entry as declared on every platform in CI. A non-default `KIROCREW_HOME` requires
+  editing the script's path.
 - The app declares no `setup` hooks: Kiro Crew runs them through `/bin/bash` and refuses them on Windows, which fails
   the enable. Both entry points check for Node.js 22 themselves (`src/nodeVersion.ts`).
 - Windows: the page backend is a child process, and Kiro Crew has no sandbox for it there, so it runs unconfined unless

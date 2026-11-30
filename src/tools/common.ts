@@ -5,7 +5,7 @@ import type { z } from 'zod';
 import type { HttpDeps } from '../client/http.js';
 import { ToolError } from '../errors.js';
 
-export const CLIENT_VERSION = '0.1.1';
+export const CLIENT_VERSION = '0.1.2';
 export const REVIEW_ID_RE = /^rev-[0-9a-f]{24}$/;
 export const FINDING_ID_RE = /^f-[0-9a-f]{16}$/;
 export const DIGEST_RE = /^[0-9a-f]{64}$/;

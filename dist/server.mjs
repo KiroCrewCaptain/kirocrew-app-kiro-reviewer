@@ -35356,13 +35356,13 @@ var zodToJsonSchema = /* @__PURE__ */ __name((schema, options) => {
     }, true) ?? parseAnyDef(refs)
   }), {}) : void 0;
   const name = typeof options === "string" ? options : options?.nameStrategy === "title" ? void 0 : options?.name;
-  const main = parseDef(schema._def, name === void 0 ? refs : {
+  const main2 = parseDef(schema._def, name === void 0 ? refs : {
     ...refs,
     currentPath: [...refs.basePath, refs.definitionPath, name]
   }, false) ?? parseAnyDef(refs);
   const title = typeof options === "object" && options.name !== void 0 && options.nameStrategy === "title" ? options.name : void 0;
   if (title !== void 0) {
-    main.title = title;
+    main2.title = title;
   }
   if (refs.flags.hasReferencedOpenAiAnyType) {
     if (!definitions) {
@@ -35383,9 +35383,9 @@ var zodToJsonSchema = /* @__PURE__ */ __name((schema, options) => {
     }
   }
   const combined = name === void 0 ? definitions ? {
-    ...main,
+    ...main2,
     [refs.definitionPath]: definitions
-  } : main : {
+  } : main2 : {
     $ref: [
       ...refs.$refStrategy === "relative" ? [] : refs.basePath,
       refs.definitionPath,
@@ -35393,7 +35393,7 @@ var zodToJsonSchema = /* @__PURE__ */ __name((schema, options) => {
     ].join("/"),
     [refs.definitionPath]: {
       ...definitions,
-      [name]: main
+      [name]: main2
     }
   };
   if (refs.target === "jsonSchema7") {
@@ -38242,7 +38242,7 @@ function exitIfNodeTooOld() {
 __name(exitIfNodeTooOld, "exitIfNodeTooOld");
 
 // src/tools/common.ts
-var CLIENT_VERSION = "0.1.1";
+var CLIENT_VERSION = "0.1.2";
 var REVIEW_ID_RE = /^rev-[0-9a-f]{24}$/;
 var FINDING_ID_RE = /^f-[0-9a-f]{16}$/;
 var DIGEST_RE = /^[0-9a-f]{64}$/;
@@ -42372,12 +42372,14 @@ function isEntryPoint() {
   }
 }
 __name(isEntryPoint, "isEntryPoint");
-if (isEntryPoint()) {
+async function main() {
   exitIfNodeTooOld();
   const server = createServer();
   await server.connect(new StdioServerTransport());
   log("MCP server started on stdio");
 }
+__name(main, "main");
+if (isEntryPoint()) await main();
 export {
   CARD_FONT_ORIGINS,
   CARD_MIME,
@@ -42385,5 +42387,6 @@ export {
   TOOL_NAMES,
   createServer,
   defaultCardPath,
-  defaultDeps
+  defaultDeps,
+  main
 };
