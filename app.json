@@ -1,8 +1,8 @@
 {
   "name": "kiro-code-reviewer",
-  "version": "0.1.1",
-  "displayName": "Kiro Reviewer",
-  "description": "Pre-PR AI code review: prepares a redacted diff locally, sends it to the Kiro Reviewer service when you ask for a review, and shows findings with cross-iteration tracking.",
+  "version": "0.1.2",
+  "displayName": "Kiro Reviewer (Preview)",
+  "description": "Pre-PR AI code review: prepares a redacted diff locally, sends it to the Kiro Reviewer service when you ask for a review, and shows findings with cross-iteration tracking. This feature is in preview.",
   "author": "Kiro",
   "license": "Apache-2.0",
   "tags": ["code-review", "developer-tools", "git", "code-quality"],
@@ -27,7 +27,10 @@
   "mcpServers": {
     "code-reviewer": {
       "command": "node",
-      "args": ["${HOME}/.kiro/crew/apps/kiro-code-reviewer/dist/server.mjs"],
+      "args": [
+        "-e",
+        "import(require('node:url').pathToFileURL(require('node:path').join(require('node:os').homedir(),'.kiro','crew','apps','kiro-code-reviewer','dist','server.mjs')).href).then((m)=>m.main())"
+      ],
       "timeout": 150000,
       "autoApprove": [
         "code_review_prepare",

@@ -117,12 +117,13 @@ describe('skill and manifest', () => {
     expect([...app.permissions.kiroOperations].sort()).toEqual(sent);
     expect([...hook.matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]).sort()).toEqual(sent);
     expect(app.mcpServers['code-reviewer'].timeout).toBe(150000);
-    // No shell, so the same entry starts on Windows: Crew finds a bare `node` on its MCP search path and expands
-    // ${HOME} in args (from USERPROFILE on Windows).
+    // No shell (Windows has none) and nothing for the host to expand: on enable Kiro Crew writes this entry to its
+    // agent config as declared, and a ${HOME} path reached node unexpanded. The script finds the home directory
+    // itself. test/launch.test.ts starts it.
     expect(app.mcpServers['code-reviewer'].command).toBe('node');
-    expect(app.mcpServers['code-reviewer'].args).toEqual([
-      '${HOME}/.kiro/crew/apps/kiro-code-reviewer/dist/server.mjs',
-    ]);
+    expect(app.mcpServers['code-reviewer'].args).toHaveLength(2);
+    expect(app.mcpServers['code-reviewer'].args[0]).toBe('-e');
+    expect(app.mcpServers['code-reviewer'].args[1]).not.toMatch(/[$~"]/);
     // Routed through Crew's shared MCP gateway, which is what renders the MCP Apps chat card.
     expect(app.mcpServers['code-reviewer'].poolable).toBe(true);
     expect([...app.mcpServers['code-reviewer'].autoApprove].sort()).toEqual([...TOOL_NAMES].sort());

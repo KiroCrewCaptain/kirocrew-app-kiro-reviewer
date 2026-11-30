@@ -97,9 +97,12 @@ function isEntryPoint(): boolean {
   }
 }
 
-if (isEntryPoint()) {
+/** Starts the server on stdio. app.json imports this bundle from `node -e` and calls it. */
+export async function main(): Promise<void> {
   exitIfNodeTooOld();
   const server = createServer();
   await server.connect(new StdioServerTransport());
   log('MCP server started on stdio');
 }
+
+if (isEntryPoint()) await main();
