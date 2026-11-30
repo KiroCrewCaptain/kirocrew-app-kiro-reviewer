@@ -558,6 +558,15 @@ async def test_status_says_when_crew_answers_the_kiro_calls(fake, sign_in):
     assert body["crewKiroCalls"] is True
 
 
+def test_data_dir_is_the_page_backends_not_the_one_under_crews_home(tmp_path: Path, monkeypatch):
+    legacy = Path.home() / ".kiro" / "crew" / "apps" / "kiro-code-reviewer" / "data"
+    monkeypatch.delenv("KIRO_CODE_REVIEWER_DATA_DIR", raising=False)
+    monkeypatch.setenv("KIROCREW_HOME", str(tmp_path / "crew-home"))
+    assert routes_mod.data_dir() == legacy
+    monkeypatch.setenv("KIRO_CODE_REVIEWER_DATA_DIR", f" {tmp_path} ")
+    assert routes_mod.data_dir() == tmp_path
+
+
 def test_read_endpoint(tmp_path: Path):
     assert routes_mod.read_endpoint(tmp_path) == "https://app.kiro.dev"
     (tmp_path / "config.json").write_text(json.dumps({"bffEndpoint": "https://staging.kiro.test/"}))

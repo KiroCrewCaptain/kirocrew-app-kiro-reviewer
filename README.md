@@ -528,7 +528,7 @@ Limitations:
   `test/launch.test.ts` starts the entry as declared on every platform in CI.
 - A non-default Kiro Crew home works only where `KIROCREW_HOME` is set in the environment the MCP server starts in.
   Whether Kiro Crew passes it to an MCP server has not been observed. The app's data stays under `~/.kiro/crew` either
-  way, while the gateway hook reads `config.json` from the app's `data` directory under Kiro Crew's home.
+  way, and the gateway hook reads `config.json` from that same directory (`data_dir` in `backend/routes.py`).
 - The app declares no `setup` hooks: Kiro Crew runs them through `/bin/bash` and refuses them on Windows, which fails
   the enable. Both entry points check for Node.js 22 themselves (`src/nodeVersion.ts`).
 - Windows: the page backend is a child process, and Kiro Crew has no sandbox for it there, so it runs unconfined unless
