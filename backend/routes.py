@@ -125,7 +125,8 @@ def data_dir() -> Path:
         return Path.home() / ".kiro" / "crew" / "apps" / APP_NAME / "data"
     # Only ``~`` and ``~/...`` name the home directory, as in ``expandHome`` there.
     if override == "~" or override.startswith("~/"):
-        return Path(os.path.abspath(Path.home() / override[2:]))
+        # lstrip: an absolute remainder (``~//etc``) would replace the home prefix in pathlib.
+        return Path(os.path.abspath(Path.home() / override[2:].lstrip("/")))
     return Path(os.path.abspath(override))
 
 
