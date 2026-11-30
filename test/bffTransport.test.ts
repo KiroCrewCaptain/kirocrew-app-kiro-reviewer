@@ -3,9 +3,10 @@
 
 import { cbor } from '@smithy/core/cbor';
 import { chmodSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { API_KEY_FILE, loadServiceConfig, loadTransport } from '../src/config.js';
+import { API_KEY_FILE, loadServiceConfig, loadTransport, resolveDataDir } from '../src/config.js';
 import { toErrorResult } from '../src/errors.js';
 import { getTool } from '../src/tools/get.js';
 import { statusTool } from '../src/tools/status.js';
@@ -95,6 +96,13 @@ describe('bff transport config', () => {
     writeFileSync(file, KEY);
     chmodSync(file, 0o644);
     expect(() => loadServiceConfig(bffEnv({ KIRO_API_KEY: undefined }))).toThrow(/must not be readable by others/);
+  });
+
+  it('keeps its data under Kiro Crew’s home: KIROCREW_HOME, else ~/.kiro/crew', () => {
+    const tail = path.join('apps', 'kiro-code-reviewer', 'data');
+    expect(resolveDataDir({ KIROCREW_HOME: dataDir })).toBe(path.join(dataDir, tail));
+    expect(resolveDataDir({})).toBe(path.join(os.homedir(), '.kiro', 'crew', tail));
+    expect(resolveDataDir({ KIROCREW_HOME: dataDir, KIRO_CODE_REVIEWER_DATA_DIR: dataDir })).toBe(dataDir);
   });
 
   it('says what is missing when there is no key', () => {

@@ -25,11 +25,15 @@ export interface ServiceConfig {
 
 type Env = Record<string, string | undefined>;
 
-/** The local data directory (staged payloads, config.json). */
+/**
+ * The local data directory (staged payloads, config.json): `KIRO_CODE_REVIEWER_DATA_DIR`, else the app's `data`
+ * directory under Kiro Crew's home (`KIROCREW_HOME`, else `~/.kiro/crew`), where app.json's MCP entry finds the app.
+ */
 export function resolveDataDir(env: Env = process.env): string {
   const fromEnv = env.KIRO_CODE_REVIEWER_DATA_DIR;
   if (fromEnv && fromEnv.trim() !== '') return path.resolve(expandHome(fromEnv.trim()));
-  return path.join(os.homedir(), '.kiro', 'crew', 'apps', 'kiro-code-reviewer', 'data');
+  const crewHome = env.KIROCREW_HOME || path.join(os.homedir(), '.kiro', 'crew');
+  return path.join(path.resolve(crewHome), 'apps', 'kiro-code-reviewer', 'data');
 }
 
 function expandHome(p: string): string {

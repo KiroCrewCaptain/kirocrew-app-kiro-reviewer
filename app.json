@@ -29,7 +29,7 @@
       "command": "node",
       "args": [
         "-e",
-        "import(require('node:url').pathToFileURL(require('node:path').join(require('node:os').homedir(),'.kiro','crew','apps','kiro-code-reviewer','dist','server.mjs')).href).then((m)=>m.main())"
+        "const p=require('node:path');const home=process.env.KIROCREW_HOME||p.join(require('node:os').homedir(),'.kiro','crew');import(require('node:url').pathToFileURL(p.join(home,'apps','kiro-code-reviewer','dist','server.mjs')).href).then((m)=>m.main()).catch((e)=>{console.error('kiro-code-reviewer: could not start the MCP server: '+(e&&e.message||e));process.exit(1)})"
       ],
       "timeout": 150000,
       "autoApprove": [
