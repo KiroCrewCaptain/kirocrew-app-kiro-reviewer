@@ -573,6 +573,7 @@ def test_data_dir_is_the_page_backends_not_the_one_under_crews_home(tmp_path: Pa
     [
         ("~", Path.home()),
         ("~/kcr/data", Path.home() / "kcr" / "data"),
+        ("~//etc/kcr", Path.home() / "etc" / "kcr"),
         # Not the home directory of a user named bob: src/config.ts expands only ~ and ~/.
         ("~bob/data", Path(os.path.abspath("~bob/data"))),
     ],
