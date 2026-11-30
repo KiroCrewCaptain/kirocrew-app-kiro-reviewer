@@ -337,7 +337,8 @@ Endpoint and region:
   (`https://eu-central-1.app.kiro.dev`). The page's region selector writes it; `bffEndpoint` wins over it. On Kiro
   Crew 0.14 and later the page's own calls go to the region of the Kiro sign-in instead (see
   [Kiro sign-in through the gateway](#kiro-sign-in-through-the-gateway-backend)).
-- `KIRO_CODE_REVIEWER_DATA_DIR`: default `~/.kiro/crew/apps/kiro-code-reviewer/data`.
+- `KIRO_CODE_REVIEWER_DATA_DIR`: default `apps/kiro-code-reviewer/data` under Kiro Crew's home (`KIROCREW_HOME`, else
+  `~/.kiro/crew`).
 
 No secrets are stored in the repo or the config; the API key stays in the local data dir.
 
@@ -520,11 +521,13 @@ The implementation never changes your Crew configuration. To install for real:
 Limitations:
 
 - `app.json` starts the MCP server as `node -e <script>`, with no shell, so the same entry works on Windows. The script
-  imports `dist/server.mjs` from `.kiro/crew/apps/kiro-code-reviewer/` under the home directory and calls its `main()`.
-  It finds the home directory itself, because on enable Kiro Crew writes the entry to its agent config as declared.
-  0.1.1 declared a `${HOME}` path, which reached `node` unexpanded on Kiro Crew 0.13.1, so the server did not start.
-  `test/launch.test.ts` starts the entry as declared on every platform in CI. A non-default `KIROCREW_HOME` requires
-  editing the script's path.
+  imports `apps/kiro-code-reviewer/dist/server.mjs` from Kiro Crew's home (`KIROCREW_HOME`, else `.kiro/crew` under the
+  home directory) and calls its `main()`; if that fails it writes one line to stderr and exits 1. It finds the
+  directory itself, because on enable Kiro Crew writes the entry to its agent config as declared. 0.1.1 declared a
+  `${HOME}` path, which reached `node` unexpanded on Kiro Crew 0.13.1, so the server did not start.
+  `test/launch.test.ts` starts the entry as declared on every platform in CI.
+- A non-default Kiro Crew home works only where `KIROCREW_HOME` is set in the environment the MCP server starts in.
+  Whether Kiro Crew passes it to an MCP server has not been observed; the page backend always gets it.
 - The app declares no `setup` hooks: Kiro Crew runs them through `/bin/bash` and refuses them on Windows, which fails
   the enable. Both entry points check for Node.js 22 themselves (`src/nodeVersion.ts`).
 - Windows: the page backend is a child process, and Kiro Crew has no sandbox for it there, so it runs unconfined unless
