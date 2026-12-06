@@ -78,8 +78,21 @@ export function needsKiroSignIn(code) {
 
 const HUNK_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/;
 
-function unquote(p) {
-  return p.startsWith('"') && p.endsWith('"') ? p.slice(1, -1) : p;
+const C_ESCAPES = { a: '\x07', b: '\b', t: '\t', n: '\n', v: '\v', f: '\f', r: '\r' };
+
+// git appends a TAB to the ---/+++ line of a path that holds a space (after the closing quote of a quoted one),
+// and quotes a path with non-ASCII bytes (core.quotepath=on) using C escapes, as src/collect/diffInfo.ts reads it.
+function unquote(raw) {
+  const p = raw.replace(/\t$/, '');
+  if (!(p.length > 1 && p.startsWith('"') && p.endsWith('"'))) return p;
+  return p.slice(1, -1).replace(/((?:\\[0-7]{3})+)|\\(.)/g, (m, octal, c) => {
+    if (c) return C_ESCAPES[c] ?? c;
+    const bytes = octal
+      .slice(1)
+      .split('\\')
+      .map((o) => parseInt(o, 8));
+    return new TextDecoder('utf-8', { ignoreBOM: true }).decode(Uint8Array.from(bytes));
+  });
 }
 
 function stripPrefix(p) {
@@ -118,8 +131,8 @@ export function parseUnifiedDiff(text) {
       else if (line.startsWith('deleted file mode')) file.status = 'deleted';
       else if (line.startsWith('rename from ')) {
         file.status = 'renamed';
-        file.oldPath = line.slice(12);
-      } else if (line.startsWith('rename to ')) file.newPath = line.slice(10);
+        file.oldPath = unquote(line.slice(12));
+      } else if (line.startsWith('rename to ')) file.newPath = unquote(line.slice(10));
       else if (line.startsWith('Binary files ')) file.status = 'binary';
       else if (line.startsWith('--- ')) {
         const p = stripPrefix(line.slice(4));
